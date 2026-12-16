@@ -1,0 +1,55 @@
+# Render Blueprint for KeepSafe.
+# Render → New → Blueprint → pick this repo. It creates:
+#   - keepsafe     Docker web service (0.5 CPU / 512 MB) with a 1 GB disk for encrypted uploads
+#   - keepsafe-db  PostgreSQL (0.1 CPU / 256 MB, 1 GB), reachable only from Render's private network
+# Both run in Frankfurt. ENCRYPTION_KEY is generated once by Render – copy it from the
+# service's Environment tab into your password manager straight after the first deploy.
+
+services:
+  - type: web
+    name: keepsafe
+    runtime: docker
+    plan: 0.5c-512mb
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    disk:
+      name: keepsafe-uploads
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: keepsafe-db
+          property: connectionString
+      - key: ENCRYPTION_KEY
+        generateValue: true # base64, 256-bit – created once, kept across deploys
+      - key: UPLOAD_DIR
+        value: /data/uploads
+      - key: TRUST_PROXY
+        value: '1'
+      - key: REGISTRATION_ENABLED
+        value: 'true' # set to false after creating your account
+      # APP_URL defaults to Render's public URL (RENDER_EXTERNAL_URL).
+      # Optional email for password resets and alerts – fill in the dashboard:
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+
+databases:
+  - name: keepsafe-db
+    plan: 0.1c-256mb
+    region: frankfurt
+    postgresMajorVersion: '16'
+    diskSizeGB: 1
+    databaseName: keepsafe
+    user: keepsafe
+    ipAllowList: [] # private network only

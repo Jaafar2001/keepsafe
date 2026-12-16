@@ -1,0 +1,167 @@
+@import '@fontsource-variable/schibsted-grotesk';
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+  KeepSafe design tokens.
+  Spruce for the brand, cool paper for the page, brass only where something is
+  "kept" (favourites, focus, key moments). Surfaces are separated by hairlines,
+  not shadows.
+*/
+@theme {
+  --font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-paper: #f5f7f6;
+  --color-surface: #ffffff;
+  --color-sunken: #eef2f0;
+  --color-line: #dbe2df;
+  --color-line-strong: #c4cfca;
+  --color-ink: #18211f;
+  --color-muted: #5b6965;
+  --color-faint: #8a9793;
+  --color-spruce: #1f5c52;
+  --color-spruce-strong: #164740;
+  --color-spruce-soft: #e3efec;
+  --color-brass: #b8862f;
+  --color-brass-soft: #f6ecd8;
+  --color-danger: #b4372f;
+  --color-danger-soft: #fbe9e7;
+  --color-warn: #a86312;
+  --color-warn-soft: #fbf0df;
+  --color-ok: #2d7a4b;
+  --color-ok-soft: #e4f3e9;
+
+  --radius-folder: 0.625rem;
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.dark {
+  --color-paper: #101816;
+  --color-surface: #16201d;
+  --color-sunken: #0c1311;
+  --color-line: #26332f;
+  --color-line-strong: #34443f;
+  --color-ink: #e4ebe8;
+  --color-muted: #9fb0ab;
+  --color-faint: #6f817c;
+  --color-spruce: #6cbcab;
+  --color-spruce-strong: #8fd0c1;
+  --color-spruce-soft: #18302b;
+  --color-brass: #d9a64b;
+  --color-brass-soft: #33291a;
+  --color-danger: #f0857c;
+  --color-danger-soft: #3a1d1b;
+  --color-warn: #e3a95a;
+  --color-warn-soft: #362818;
+  --color-ok: #7fcf9c;
+  --color-ok-soft: #17301f;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+    font-size: 15px;
+    line-height: 1.5;
+    font-feature-settings: 'ss01';
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brass);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  ::selection {
+    background: var(--color-brass-soft);
+  }
+  /* Lining figures for dates and sizes. (This face's tabular feature also widens
+     punctuation, so it is not used.) */
+  .tabular {
+    font-variant-numeric: lining-nums;
+  }
+}
+
+@layer components {
+  /* The folder: a card with a coloured tab on its top-left edge. */
+  .folder {
+    position: relative;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: 0 var(--radius-folder) var(--radius-folder) var(--radius-folder);
+    margin-top: 10px;
+  }
+  .folder::before {
+    content: '';
+    position: absolute;
+    left: -1px;
+    top: -10px;
+    width: 42%;
+    max-width: 120px;
+    height: 10px;
+    background: var(--tab, var(--color-line-strong));
+    border-radius: 6px 10px 0 0;
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 100%, 0 100%);
+  }
+  .field {
+    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-ink placeholder:text-faint transition-colors;
+    @apply focus:border-spruce focus:outline-none focus:ring-2 focus:ring-spruce/20;
+  }
+  .field[aria-invalid='true'] {
+    @apply border-danger focus:ring-danger/20;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes pop-in {
+  from {
+    transform: translateY(6px) scale(0.98);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes toast-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.animate-drawer {
+  animation: drawer-in 220ms var(--ease-out-quart);
+}
+.animate-pop {
+  animation: pop-in 180ms var(--ease-out-quart);
+}
+.animate-toast {
+  animation: toast-in 200ms var(--ease-out-quart);
+}

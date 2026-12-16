@@ -1,0 +1,10 @@
+**/node_modules
+**/.env
+.env*
+!.env.docker.example
+server/data
+server/prisma/.build
+client/dist
+docs
+**/*.log
+.git

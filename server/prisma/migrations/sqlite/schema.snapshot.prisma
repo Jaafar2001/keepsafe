@@ -1,0 +1,183 @@
+// KeepSafe database schema – single source of truth.
+// The provider below is used for local development (SQLite).
+// `node scripts/db.js` rewrites it to "postgresql" automatically when
+// DATABASE_URL points at PostgreSQL, so keep the schema portable:
+// no native DB types, no enums, no Json columns.
+
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                     String    @id @default(cuid())
+  email                  String    @unique
+  name                   String
+  passwordHash           String
+  twoFactorEnabled       Boolean   @default(false)
+  twoFactorSecretEnc     String?
+  twoFactorPendingEnc    String?
+  twoFactorLastStep      Int?
+  recoveryCodeHashes     String? // JSON array of SHA-256 hashes
+  failedLoginCount       Int       @default(0)
+  lockedUntil            DateTime?
+  theme                  String    @default("system")
+  expiryNoticeDays       Int       @default(30)
+  emailNotifications     Boolean   @default(true)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  sessions       Session[]
+  passwordResets PasswordResetToken[]
+  categories     Category[]
+  tags           Tag[]
+  items          Item[]
+  attachments    Attachment[]
+  reminders      Reminder[]
+  notifications  Notification[]
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  tokenHash    String   @unique
+  userId       String
+  userAgent    String?
+  createdAt    DateTime @default(now())
+  lastActiveAt DateTime @default(now())
+  expiresAt    DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  color     String
+  icon      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items Item[]
+
+  @@unique([userId, name])
+}
+
+model Tag {
+  id     String @id @default(cuid())
+  userId String
+  name   String
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items Item[]
+
+  @@unique([userId, name])
+}
+
+model Item {
+  id             String    @id @default(cuid())
+  userId         String
+  categoryId     String?
+  type           String // document | note | link | image | code | date | location
+  title          String
+  descriptionEnc String?
+  contentEnc     String?
+  urlEnc         String?
+  locationEnc    String?
+  language       String?
+  eventDate      DateTime?
+  expiresAt      DateTime?
+  isFavorite     Boolean   @default(false)
+  isArchived     Boolean   @default(false)
+  deletedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category    Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  tags        Tag[]
+  attachments Attachment[]
+  reminders   Reminder[]
+
+  @@index([userId, deletedAt, isArchived])
+  @@index([userId, expiresAt])
+  @@index([categoryId])
+}
+
+model Attachment {
+  id         String   @id @default(cuid())
+  userId     String
+  itemId     String
+  nameEnc    String
+  mimeType   String
+  size       Int
+  storageKey String   @unique
+  iv         String
+  authTag    String
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([itemId])
+}
+
+model Reminder {
+  id         String    @id @default(cuid())
+  userId     String
+  itemId     String?
+  title      String
+  note       String?
+  remindAt   DateTime
+  repeat     String    @default("none") // none | daily | weekly | monthly | yearly
+  isDone     Boolean   @default(false)
+  notifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item Item? @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([userId, remindAt])
+  @@index([remindAt, isDone])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  itemId    String?
+  type      String // reminder | expiry | security
+  title     String
+  message   String
+  dedupeKey String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt])
+}
