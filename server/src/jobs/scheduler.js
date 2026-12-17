@@ -13,6 +13,7 @@ const prisma = require('../lib/prisma');
 const sessions = require('../modules/auth/session.service');
 const items = require('../modules/items/items.service');
 const reminders = require('../modules/reminders/reminders.service');
+const billing = require('../modules/billing/billing.service');
 
 const tasks = [
   {
@@ -24,6 +25,7 @@ const tasks = [
   { name: 'purge-old-trash', run: () => items.purgeOldTrash(config.trashRetentionMs) },
   { name: 'purge-unused-tags', run: () => items.purgeUnusedTags() },
   { name: 'purge-old-notifications', run: () => reminders.purgeOldNotifications() },
+  { name: 'expire-stale-checkouts', run: () => billing.expireStalePayments() },
   {
     name: 'purge-old-reset-tokens',
     run: async () =>

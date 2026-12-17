@@ -11,6 +11,7 @@ import { ItemsPage } from './pages/ItemsPage';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { RemindersPage } from './pages/RemindersPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { BillingPage } from './pages/BillingPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 /** Each sidebar section is the same items page with a fixed filter. */
@@ -78,6 +79,7 @@ export function App() {
           <Route path="categories/:categoryId" element={<ItemsPage key="category" preset={PRESETS.all} byCategory />} />
           <Route path="reminders" element={<RemindersPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="billing" element={<BillingPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

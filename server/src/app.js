@@ -55,7 +55,15 @@ function createApp(options = {}) {
     next();
   });
   api.use(limiters.api);
-  api.use(express.json({ limit: '1mb' }));
+  api.use(
+    express.json({
+      limit: '1mb',
+      // Keep the exact bytes for webhook signature checks (Paystack signs the raw body).
+      verify: (req, _res, buf) => {
+        if (req.path === '/billing/webhook') req.rawBody = Buffer.from(buf);
+      },
+    }),
+  );
   api.use(cookieParser());
   api.use(csrfProtection);
   api.use(loadSession);

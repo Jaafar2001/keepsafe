@@ -29,9 +29,19 @@ model User {
   theme                  String    @default("system")
   expiryNoticeDays       Int       @default(30)
   emailNotifications     Boolean   @default(true)
+  // Billing (Paystack). "plan" is what was paid for; access is decided by
+  // currentPeriodEnd, so a cancelled plan keeps working until the paid period ends.
+  plan                     String    @default("free") // free | premium
+  billingStatus            String? // active | non-renewing | attention | completed | cancelled
+  billingInterval          String? // monthly | annually
+  currentPeriodEnd         DateTime?
+  paystackCustomerCode     String?   @unique
+  paystackSubscriptionCode String?   @unique
+  paystackEmailTokenEnc    String?
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
 
+  payments       Payment[]
   sessions       Session[]
   passwordResets PasswordResetToken[]
   categories     Category[]
@@ -180,4 +190,22 @@ model Notification {
 
   @@unique([userId, dedupeKey])
   @@index([userId, readAt])
+}
+
+model Payment {
+  id        String    @id @default(cuid())
+  userId    String
+  reference String    @unique
+  planCode  String?
+  interval  String?
+  amount    Int? // in the currency's subunit (kobo for NGN)
+  currency  String?
+  status    String // pending | success | failed | abandoned
+  paidAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }

@@ -315,6 +315,21 @@ describe('session hardening', () => {
   });
 });
 
+describe('billing switched off', () => {
+  test('without Paystack keys billing is disabled and quotas are unchanged', async () => {
+    const { client } = await registerUser(app);
+    const summary = (await client.get('/api/billing')).body;
+    assert.equal(summary.enabled, false);
+    assert.equal(summary.plan, 'free');
+    assert.equal(summary.storage.quota, 5 * 1024 * 1024);
+    const checkout = await client.post('/api/billing/checkout').send({ interval: 'monthly' });
+    assert.equal(checkout.status, 404);
+    assert.equal(checkout.body.error.code, 'BILLING_DISABLED');
+    const hook = await client.agent.post('/api/billing/webhook').send({ event: 'charge.success' });
+    assert.equal(hook.status, 401, 'unsigned webhooks are refused even when billing is off');
+  });
+});
+
 describe('API hardening', () => {
   test('sends security headers and no-store on API responses', async () => {
     const client = await createClient(app);

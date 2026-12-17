@@ -9,6 +9,7 @@ import { TagInput } from '../components/items/TagInput';
 import { validateFiles } from '../components/items/Dropzone';
 import { passwordProblems } from '../pages/AuthPages';
 import { api, errorMessage, fieldErrors } from '../api/client';
+import { formatMoney } from '../pages/BillingPage';
 
 describe('format helpers', () => {
   it('formats byte sizes', () => {
@@ -154,5 +155,13 @@ describe('API client', () => {
     expect(errorMessage(err)).toBe('Title is required');
     expect(fieldErrors(err)).toEqual({ title: 'Title is required' });
     expect(errorMessage({ message: 'Network Error' })).toMatch(/Cannot reach the server/);
+  });
+});
+
+describe('billing helpers', () => {
+  it('formats Paystack amounts (kobo) as Naira', () => {
+    expect(formatMoney(150000, 'NGN')).toMatch(/1,500/);
+    expect(formatMoney(150050, 'NGN')).toMatch(/1,500\.50/);
+    expect(formatMoney(null)).toBe('');
   });
 });

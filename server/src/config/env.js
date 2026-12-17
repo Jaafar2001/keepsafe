@@ -54,6 +54,16 @@ const schema = z.object({
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   SERVE_CLIENT: bool(true),
   STORAGE_DRIVER: z.enum(['local', 'vercel-blob', 'none']).optional(),
+  PAYSTACK_SECRET_KEY: z
+    .string()
+    .regex(/^sk_(test|live)_[A-Za-z0-9]+$/, 'PAYSTACK_SECRET_KEY must look like sk_test_… or sk_live_…')
+    .optional(),
+  PAYSTACK_WEBHOOK_SECRET: z.string().regex(/^whsec_/, 'PAYSTACK_WEBHOOK_SECRET must start with whsec_').optional(),
+  PAYSTACK_PLAN_MONTHLY: z.string().regex(/^PLN_[A-Za-z0-9]+$/, 'Plan codes look like PLN_…').optional(),
+  PAYSTACK_PLAN_YEARLY: z.string().regex(/^PLN_[A-Za-z0-9]+$/, 'Plan codes look like PLN_…').optional(),
+  PAYSTACK_API_URL: z.string().url().default('https://api.paystack.co'),
+  FREE_STORAGE_MB: int(250, 1, 1024 * 1024),
+  PREMIUM_STORAGE_MB: int(5120, 1, 1024 * 1024),
   CRON_SECRET: z.string().min(16, 'CRON_SECRET must be at least 16 characters').optional(),
 });
 
@@ -146,6 +156,21 @@ function loadConfig(source = process.env) {
     serverRoot: SERVER_ROOT,
     storageDriver: e.STORAGE_DRIVER,
     cronSecret: e.CRON_SECRET || null,
+    billing: (() => {
+      const plans = { monthly: e.PAYSTACK_PLAN_MONTHLY || null, annually: e.PAYSTACK_PLAN_YEARLY || null };
+      const enabled = Boolean(e.PAYSTACK_SECRET_KEY && (plans.monthly || plans.annually));
+      return {
+        enabled,
+        secretKey: e.PAYSTACK_SECRET_KEY || null,
+        webhookSecret: e.PAYSTACK_WEBHOOK_SECRET || null,
+        testMode: Boolean(e.PAYSTACK_SECRET_KEY?.startsWith('sk_test_')),
+        apiUrl: e.PAYSTACK_API_URL.replace(/\/$/, ''),
+        plans,
+        // Without billing, everyone gets STORAGE_QUOTA_MB (self-hosted personal use).
+        freeQuotaBytes: (enabled ? e.FREE_STORAGE_MB : e.STORAGE_QUOTA_MB) * 1024 * 1024,
+        premiumQuotaBytes: e.PREMIUM_STORAGE_MB * 1024 * 1024,
+      };
+    })(),
     isServerless: Boolean(source.VERCEL),
   });
 }

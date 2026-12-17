@@ -34,7 +34,11 @@ function ensureCsrfToken(req, res) {
   return token;
 }
 
+// Server-to-server callbacks authenticated by their own signature, not by a browser session.
+const CSRF_EXEMPT = new Set(['POST /billing/webhook']);
+
 function csrfProtection(req, res, next) {
+  if (CSRF_EXEMPT.has(`${req.method} ${req.path}`)) return next();
   if (SAFE_METHODS.has(req.method)) {
     req.csrfToken = ensureCsrfToken(req, res);
     return next();

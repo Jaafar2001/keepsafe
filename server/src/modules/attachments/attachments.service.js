@@ -3,6 +3,7 @@
 const config = require('../../config/env');
 const prisma = require('../../lib/prisma');
 const storage = require('../../lib/storage');
+const billing = require('../billing/billing.service');
 const logger = require('../../lib/logger');
 const { encryptField, decryptField } = require('../../lib/crypto');
 const { detect, sanitizeFileName, ALLOWED_EXTENSIONS } = require('../../lib/fileTypes');
@@ -18,8 +19,12 @@ const toDTO = (a, userId) => ({
 });
 
 async function storageUsage(userId) {
-  const agg = await prisma.attachment.aggregate({ where: { userId }, _sum: { size: true }, _count: true });
-  return { used: agg._sum.size || 0, quota: config.storageQuotaBytes, files: agg._count };
+  const [agg, user] = await Promise.all([
+    prisma.attachment.aggregate({ where: { userId }, _sum: { size: true }, _count: true }),
+    prisma.user.findUnique({ where: { id: userId }, select: { plan: true, currentPeriodEnd: true } }),
+  ]);
+  const quota = user ? billing.quotaFor(user) : config.billing.freeQuotaBytes;
+  return { used: agg._sum.size || 0, quota, files: agg._count };
 }
 
 /**
@@ -46,7 +51,8 @@ async function addAttachments(userId, itemId, files) {
   const incoming = prepared.reduce((sum, f) => sum + f.buffer.length, 0);
   const { used, quota } = await storageUsage(userId);
   if (used + incoming > quota) {
-    throw payloadTooLarge(`Not enough storage space. You have ${formatMB(quota - used)} MB left.`);
+    const upgrade = config.billing.enabled && quota < config.billing.premiumQuotaBytes ? ' Upgrade to Premium for more space.' : '';
+    throw payloadTooLarge(`Not enough storage space. You have ${formatMB(quota - used)} MB left.${upgrade}`);
   }
 
   const saved = [];

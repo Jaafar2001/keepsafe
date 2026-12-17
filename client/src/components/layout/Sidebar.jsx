@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
-  Archive, Bell, FileText, FolderOpen, Image, Layers, LayoutDashboard, Link, PanelLeftClose, PanelLeftOpen,
+  Archive, Bell, CreditCard, FileText, FolderOpen, Image, Layers, LayoutDashboard, Link, PanelLeftClose, PanelLeftOpen,
   Settings, Star, StickyNote, Trash2, X,
 } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import { formatBytes } from '../../lib/format';
 import { useUiStore } from '../../stores/uiStore';
 import { attachmentsApi } from '../../api/endpoints';
+import { useAuthStore } from '../../stores/authStore';
 import { Logo } from './Logo';
 
 const GROUPS = [
@@ -31,6 +32,7 @@ const GROUPS = [
 ];
 
 function StorageGauge({ collapsed }) {
+  const billingEnabled = useAuthStore((s) => s.limits.billingEnabled);
   const [usage, setUsage] = useState(null);
   const itemsVersion = useUiStore((s) => s.itemsVersion);
   useEffect(() => {
@@ -63,6 +65,11 @@ function StorageGauge({ collapsed }) {
         <div className={cn('h-full rounded-full', pct > 90 ? 'bg-danger' : 'bg-spruce')} style={{ width: `${Math.max(pct, 1.5)}%` }} />
       </div>
       <p className="tabular mt-1.5 text-xs text-faint">{label}</p>
+      {billingEnabled && pct >= 70 && (
+        <NavLink to="/billing" className="mt-1 inline-block text-xs font-medium text-spruce hover:underline">
+          Get more space
+        </NavLink>
+      )}
     </div>
   );
 }
@@ -100,12 +107,13 @@ function NavItems({ collapsed, onNavigate }) {
 
 export function Sidebar() {
   const { sidebarCollapsed: collapsed, toggleSidebar, mobileNavOpen, setMobileNav } = useUiStore();
+  const billingEnabled = useAuthStore((s) => s.limits.billingEnabled);
 
-  const settingsLink = (isCollapsed, onNavigate) => (
+  const footerLink = (to, label, Icon, isCollapsed, onNavigate) => (
     <NavLink
-      to="/settings"
+      to={to}
       onClick={onNavigate}
-      title={isCollapsed ? 'Settings' : undefined}
+      title={isCollapsed ? label : undefined}
       className={({ isActive }) =>
         cn(
           'flex h-9 items-center gap-3 rounded-lg text-[14.5px] transition-colors',
@@ -114,9 +122,16 @@ export function Sidebar() {
         )
       }
     >
-      <Settings className="size-[18px]" aria-hidden />
-      <span className={cn(isCollapsed && 'sr-only')}>Settings</span>
+      <Icon className="size-[18px]" aria-hidden />
+      <span className={cn(isCollapsed && 'sr-only')}>{label}</span>
     </NavLink>
+  );
+
+  const settingsLink = (isCollapsed, onNavigate) => (
+    <>
+      {billingEnabled && footerLink('/billing', 'Plan and billing', CreditCard, isCollapsed, onNavigate)}
+      {footerLink('/settings', 'Settings', Settings, isCollapsed, onNavigate)}
+    </>
   );
 
   return (

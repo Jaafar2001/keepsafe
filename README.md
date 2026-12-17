@@ -198,7 +198,41 @@ Use the Dockerfile, a managed PostgreSQL and a **persistent volume mounted at `/
 
 ---
 
-## 4. Backup and recovery
+## 4. Paid plans with Paystack
+
+KeepSafe can sell a **Premium** plan, billed monthly or yearly, that raises a user's storage quota (by default 5 GB instead of 250 MB). Customers pay on Paystack's hosted checkout, so card details never reach KeepSafe. Each payment is confirmed with Paystack's API before Premium is granted, and webhooks are signature-checked and then re-fetched from Paystack.
+
+> **Hosting note:** Vercel's free Hobby plan is for non-commercial use only, and taking payments makes a project commercial. Use test keys while you build. Before accepting real payments, move to Vercel Pro or another paid host (the Render setup in `render.yaml` works).
+
+**Set it up (test mode first):**
+
+1. Create a Paystack account at [paystack.com](https://paystack.com) and keep it in **Test mode**.
+2. **Payments → Plans → Create plan**, twice:
+   - "KeepSafe Premium (Monthly)": interval **Monthly**, your price in NGN.
+   - "KeepSafe Premium (Yearly)": interval **Annually**, your price.
+   Copy each **plan code** (it starts with `PLN_`).
+3. **Settings → API Keys & Webhooks**: copy the **test secret key** (`sk_test_…`), and set the **webhook URL** to `https://<your-site>/api/billing/webhook`. If Paystack offers a webhook **signing secret** (`whsec_…`), copy that too.
+4. Add these to the server's environment variables (on Vercel: **Settings → Environment Variables**), then redeploy:
+
+   | Variable | Value |
+   |---|---|
+   | `PAYSTACK_SECRET_KEY` | `sk_test_…` |
+   | `PAYSTACK_PLAN_MONTHLY` | `PLN_…` (monthly plan) |
+   | `PAYSTACK_PLAN_YEARLY` | `PLN_…` (yearly plan) |
+   | `PAYSTACK_WEBHOOK_SECRET` | `whsec_…`, if Paystack gave you one |
+   | `FREE_STORAGE_MB` / `PREMIUM_STORAGE_MB` | optional; default 250 / 5120 |
+
+5. Open **Plan and billing** in KeepSafe and upgrade with one of Paystack's [test cards](https://paystack.com/docs/payments/test-payments/).
+
+**Going live:** complete Paystack's business verification, create the same two plans in **Live mode**, swap in the live secret key and live plan codes, set the live webhook URL, and move to paid hosting.
+
+How Premium behaves:
+
+- **Cancelling** stops renewal, but Premium lasts until the end of the period that was paid for.
+- **A failed renewal** shows a prompt to update the card. Premium stays on for 3 more days while Paystack retries.
+- **After a downgrade** to Free, existing files stay. New uploads are blocked until the account is under the Free quota.
+
+## 5. Backup and recovery
 
 | What | How |
 |---|---|
@@ -209,7 +243,7 @@ Use the Dockerfile, a managed PostgreSQL and a **persistent volume mounted at `/
 
 ---
 
-## 5. Troubleshooting
+## 6. Troubleshooting
 
 | Symptom | Fix |
 |---|---|

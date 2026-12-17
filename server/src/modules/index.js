@@ -13,4 +13,5 @@ module.exports = [
   require('./backup/backup.routes').register,
   require('./settings/settings.routes').register,
   require('./cron/cron.routes').register,
+  require('./billing/billing.routes').register,
 ];

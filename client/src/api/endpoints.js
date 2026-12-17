@@ -92,3 +92,11 @@ export const backupApi = {
     return data(api.post('/backup/import', form)).then((d) => d.summary);
   },
 };
+
+export const billingApi = {
+  summary: () => data(api.get('/billing')),
+  checkout: (interval) => data(api.post('/billing/checkout', { interval })),
+  verify: (reference) => data(api.post('/billing/verify', { reference })),
+  cancel: () => data(api.post('/billing/cancel')),
+  manage: () => data(api.post('/billing/manage')).then((d) => d.link),
+};

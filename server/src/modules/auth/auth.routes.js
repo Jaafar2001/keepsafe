@@ -20,6 +20,7 @@ function createAuthRouter(limiters) {
       uploadsEnabled: config.storageDriver !== 'none',
       maxUploadMb: Math.floor(config.maxUploadBytes / 1048576),
       maxBackupMb: Math.floor(config.maxBackupBytes / 1048576),
+      billingEnabled: config.billing.enabled,
     }),
   );
 
