@@ -54,7 +54,10 @@ async function getDashboard(user) {
 }
 
 function register(api) {
-  api.get('/dashboard', requireAuth, async (req, res) => res.json(await getDashboard(req.user)));
+  api.get('/dashboard', requireAuth, async (req, res) => {
+    await reminders.refreshForUser(req.user.id);
+    res.json(await getDashboard(req.user));
+  });
 }
 
 module.exports = { register, getDashboard };

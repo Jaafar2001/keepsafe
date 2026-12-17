@@ -95,6 +95,7 @@ async function readAttachment(userId, id) {
   try {
     buffer = await storage.read(userId, attachment);
   } catch (err) {
+    if (err instanceof AppError) throw err;
     if (err.code === 'ENOENT') throw notFound('This file is missing from storage.');
     logger.error('Attachment failed integrity check', { attachmentId: attachment.id });
     throw new AppError(500, 'This file failed its integrity check and cannot be opened.', 'INTEGRITY_ERROR');

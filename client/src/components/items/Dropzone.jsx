@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FileText, Upload, X } from 'lucide-react';
 import { cn } from '../../lib/cn';
-import { ALLOWED_EXTENSIONS, MAX_UPLOAD_MB } from '../../lib/constants';
+import { ALLOWED_EXTENSIONS } from '../../lib/constants';
+import { useAuthStore } from '../../stores/authStore';
 import { fileExtension, formatBytes } from '../../lib/format';
 
 /** Validate files the same way the server will, so problems show before upload. */
-export function validateFiles(files) {
+export function validateFiles(files, maxMb = 25) {
   const accepted = [];
   const rejected = [];
   for (const file of files) {
     const ext = fileExtension(file.name);
     if (!ALLOWED_EXTENSIONS.includes(ext)) rejected.push(`${file.name}: this file type isn't supported`);
-    else if (file.size > MAX_UPLOAD_MB * 1024 * 1024) rejected.push(`${file.name}: larger than ${MAX_UPLOAD_MB} MB`);
+    else if (file.size > maxMb * 1024 * 1024) rejected.push(`${file.name}: larger than the ${maxMb} MB limit`);
     else if (file.size === 0) rejected.push(`${file.name}: the file is empty`);
     else accepted.push(file);
   }
@@ -31,13 +32,15 @@ function Thumb({ file }) {
 }
 
 /** Drag-and-drop or click to pick files. Controlled: `files` + `onChange`. */
-export function Dropzone({ files, onChange, compact = false, disabled = false }) {
+export function Dropzone({ files, onChange, compact = false, disabled: disabledProp = false }) {
+  const { uploadsEnabled, maxUploadMb } = useAuthStore((s) => s.limits);
+  const disabled = disabledProp || !uploadsEnabled;
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const [errors, setErrors] = useState([]);
 
   const addFiles = (list) => {
-    const { accepted, rejected } = validateFiles([...list]);
+    const { accepted, rejected } = validateFiles([...list], maxUploadMb);
     setErrors(rejected);
     const key = (f) => `${f.name}:${f.size}:${f.lastModified}`;
     const existing = new Set(files.map(key));
@@ -75,10 +78,12 @@ export function Dropzone({ files, onChange, compact = false, disabled = false })
         )}
       >
         <Upload className={cn('text-spruce', compact ? 'size-5' : 'size-6')} aria-hidden />
-        <p className="text-sm font-medium text-ink">{dragging ? 'Drop to add' : 'Drop files here or click to choose'}</p>
-        {!compact && (
+        <p className="text-sm font-medium text-ink">
+          {!uploadsEnabled ? "File uploads aren't set up on this server" : dragging ? 'Drop to add' : 'Drop files here or click to choose'}
+        </p>
+        {!compact && uploadsEnabled && (
           <p className="text-xs text-muted">
-            PDF, images, Office and text files up to {MAX_UPLOAD_MB} MB. Files are encrypted before they're stored.
+            PDF, images, Office and text files up to {maxUploadMb} MB each. Files are encrypted before they're stored.
           </p>
         )}
         <input

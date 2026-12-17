@@ -9,6 +9,7 @@ const { requireAuth } = require('../../middleware/auth');
 const { badRequest } = require('../../lib/errors');
 const { verifyPassword } = require('../auth/auth.service');
 const backup = require('./backup.service');
+const { sendInChunks } = require('../../lib/send');
 
 const passphrase = z
   .string({ error: 'Passphrase is required' })
@@ -30,7 +31,7 @@ function register(api, limiters) {
     const date = new Date().toISOString().slice(0, 10);
     res.set({ 'Content-Type': 'application/octet-stream', 'Content-Length': String(file.length) });
     res.attachment(`keepsafe-backup-${date}.ksbackup`);
-    res.end(file);
+    await sendInChunks(res, file);
   });
 
   router.post('/import', limiters.auth, upload.single('file'), validate({ body: importBody }), async (req, res) => {

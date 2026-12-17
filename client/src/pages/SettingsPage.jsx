@@ -447,9 +447,14 @@ function BackupSection() {
     }
   };
 
+  const { maxBackupMb } = useAuthStore((s) => s.limits);
+
   const doImport = async (e) => {
     e.preventDefault();
     if (!imp.file || !imp.passphrase) return setErrors({ import: 'Choose a backup file and enter its passphrase' });
+    if (imp.file.size > maxBackupMb * 1024 * 1024) {
+      return setErrors({ import: `This backup is larger than this server accepts (${maxBackupMb} MB). Restore it on a self-hosted KeepSafe instead.` });
+    }
     setBusy('import');
     try {
       const s = await backupApi.import(imp.file, imp.passphrase);

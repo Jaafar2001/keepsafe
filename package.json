@@ -2,9 +2,9 @@
   "name": "keepsafe",
   "version": "1.0.0",
   "private": true,
-  "description": "KeepSafe – a lightweight, secure personal vault",
+  "description": "KeepSafe \u2013 a lightweight, secure personal vault",
   "engines": {
-    "node": ">=20.12"
+    "node": "22.x"
   },
   "scripts": {
     "setup": "npm --prefix server install && npm --prefix client install && npm --prefix server run secrets && npm --prefix server run db:migrate",

@@ -90,6 +90,29 @@ All settings are environment variables. `server/.env.example` documents every on
 
 Production needs **HTTPS**: session cookies are `Secure` and use the `__Host-` prefix.
 
+### Free: Vercel + Neon + Vercel Blob
+
+Everything below is on free plans: Vercel Hobby (personal, non-commercial use), Neon Free Postgres, and a **private** Vercel Blob store. `vercel.json` already configures the build, routing, security headers, the Frankfurt region and a daily maintenance job.
+
+1. **Create a key and a cron secret.** Open your browser's developer console (F12 → Console) and run this twice, saving both results in your password manager:
+   ```js
+   btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
+   ```
+   The first result is your `ENCRYPTION_KEY`, the second your `CRON_SECRET`.
+2. **Import the project.** Sign in at [vercel.com](https://vercel.com) with GitHub → **Add New → Project** → choose the `keepsafe` repository. Leave the framework preset as **Other**. Under **Environment Variables**, add `ENCRYPTION_KEY` and `CRON_SECRET`, then **Deploy**. This first build is expected to stop with "DATABASE_URL is not set", because the database isn't connected yet.
+3. **Add the database.** Project → **Storage → Create Database → Neon** → Free plan, region **AWS Frankfurt (eu-central-1)** → connect it to the project. This adds `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
+4. **Add file storage.** Project → **Storage → Create → Blob** → access **Private** → connect it to the project (all environments).
+5. **Redeploy.** Go to **Deployments**, open the latest deployment's ⋯ menu and choose **Redeploy**. Migrations run during the build.
+6. Open `https://<project>.vercel.app`, create your account, then add `REGISTRATION_ENABLED` = `false` under **Settings → Environment Variables** and redeploy.
+
+Limits on the free setup:
+
+- **Files:** 4 MB per file and per backup import. Vercel caps function request and response bodies at 4.5 MB.
+- **Storage:** 1 GB for files (Blob) and 1 GB for the database (Neon).
+- **Reminders:** emails go out once a day at about 07:00 Lagos time, from the daily cron job. In-app notifications also appear whenever you open KeepSafe.
+- **Speed:** the Neon database sleeps after 5 idle minutes, so the first request after a pause takes a second or two longer.
+- **Email:** password resets need an email provider. Add `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM` (for example from Brevo's free plan).
+
 ### Option A: Docker Compose (recommended)
 
 ```bash

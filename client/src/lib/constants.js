@@ -70,4 +70,3 @@ export const ALLOWED_EXTENSIONS = [
   'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'doc', 'docx', 'pptx', 'odt', 'rtf',
   'xls', 'xlsx', 'ods', 'csv', 'txt', 'md', 'json', 'zip',
 ];
-export const MAX_UPLOAD_MB = 25;

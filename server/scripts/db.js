@@ -37,6 +37,13 @@ function databaseUrl() {
   return process.env.DATABASE_URL || DEFAULT_DB_URL;
 }
 
+/** Migrations need a direct connection (PgBouncer-style poolers break advisory locks). */
+function migrationUrl() {
+  const url = databaseUrl();
+  if (providerFromUrl(url) !== 'postgresql') return url;
+  return process.env.DATABASE_URL_UNPOOLED || process.env.POSTGRES_URL_NON_POOLING || url;
+}
+
 function providerFromUrl(url) {
   if (/^postgres(ql)?:\/\//i.test(url)) return 'postgresql';
   if (url.startsWith('file:')) return 'sqlite';
@@ -78,7 +85,21 @@ function prismaCli(args, { capture = false, env = {} } = {}) {
   return capture ? result.stdout : '';
 }
 
+/** On Vercel the database must be PostgreSQL (the filesystem is temporary). */
+function assertVercelDatabase() {
+  if (!process.env.VERCEL) return;
+  const url = process.env.DATABASE_URL || '';
+  if (!/^postgres(ql)?:\/\//i.test(url)) {
+    throw new Error(
+      'DATABASE_URL is not set to a PostgreSQL database.\n' +
+        '  In Vercel: open your project → Storage → Create Database → Neon (Free), connect it to this project,\n' +
+        '  then redeploy. KeepSafe cannot use SQLite on Vercel because its filesystem is not persistent.',
+    );
+  }
+}
+
 function generate() {
+  assertVercelDatabase();
   const provider = providerFromUrl(databaseUrl());
   const schema = writeBuildSchema(provider);
   prismaCli(['generate', '--schema', schema], { env: { DATABASE_URL: databaseUrl() } });
@@ -231,7 +252,10 @@ if (require.main === module) {
   const [command, ...rest] = process.argv.slice(2);
   const commands = {
     generate: () => generate(),
-    migrate: () => migrate(),
+    migrate: () => {
+      assertVercelDatabase();
+      return migrate({ url: migrationUrl() });
+    },
     'make-migration': () => makeMigration(rest[0]),
     reset: () => reset({ yes: rest.includes('--yes') }),
   };

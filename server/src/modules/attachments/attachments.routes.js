@@ -7,6 +7,7 @@ const { validate } = require('../../middleware/validate');
 const { requireAuth } = require('../../middleware/auth');
 const { idParams } = require('../../lib/schemas');
 const attachments = require('./attachments.service');
+const { sendInChunks } = require('../../lib/send');
 
 const MAX_FILES_PER_REQUEST = 10;
 
@@ -41,7 +42,7 @@ function register(api) {
       'X-Content-Type-Options': 'nosniff',
     });
     res.attachment(file.name);
-    res.end(file.buffer);
+    await sendInChunks(res, file.buffer);
   });
 
   api.delete('/attachments/:id', requireAuth, validate({ params: idParams }), async (req, res) => {

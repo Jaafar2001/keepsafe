@@ -51,7 +51,10 @@ function register(api) {
   api.use('/reminders', requireAuth, router);
 
   const notifications = express.Router();
-  notifications.get('/', async (req, res) => res.json(await reminders.listNotifications(req.user.id)));
+  notifications.get('/', async (req, res) => {
+    await reminders.refreshForUser(req.user.id);
+    res.json(await reminders.listNotifications(req.user.id));
+  });
   notifications.post('/read-all', async (req, res) => {
     await reminders.markAllRead(req.user.id);
     res.status(204).end();

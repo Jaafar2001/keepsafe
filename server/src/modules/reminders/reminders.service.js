@@ -139,9 +139,9 @@ async function emailUser(user, subject, text) {
 const formatDate = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 /** Scheduler: notify about reminders that are due. Repeating reminders roll forward. */
-async function processDueReminders(now = new Date()) {
+async function processDueReminders(now = new Date(), { userId } = {}) {
   const due = await prisma.reminder.findMany({
-    where: { isDone: false, notifiedAt: null, remindAt: { lte: now } },
+    where: { isDone: false, notifiedAt: null, remindAt: { lte: now }, ...(userId ? { userId } : {}) },
     include: { user: { select: { id: true, name: true, email: true, emailNotifications: true } }, item: { select: { title: true, deletedAt: true } } },
     take: 500,
   });
@@ -169,10 +169,10 @@ async function processDueReminders(now = new Date()) {
 }
 
 /** Scheduler: notify before (and when) items expire, using each user's notice window. */
-async function processExpiringItems(now = new Date()) {
+async function processExpiringItems(now = new Date(), { userId } = {}) {
   const horizon = new Date(now.getTime() + 365 * DAY_MS);
   const items = await prisma.item.findMany({
-    where: { deletedAt: null, isArchived: false, expiresAt: { not: null, lte: horizon } },
+    where: { deletedAt: null, isArchived: false, expiresAt: { not: null, lte: horizon }, ...(userId ? { userId } : {}) },
     select: {
       id: true,
       title: true,
@@ -207,6 +207,34 @@ async function processExpiringItems(now = new Date()) {
     }
   }
   return sent;
+}
+
+/**
+ * Check one user's due reminders and expiring items when they use the app.
+ * On serverless hosts the scheduler only runs once a day, so this keeps in-app
+ * alerts timely. Throttled per process so it costs at most a query a minute.
+ */
+const lastRefresh = new Map();
+const REFRESH = { reminders: 60 * 1000, expiry: 6 * 60 * 60 * 1000 };
+
+async function refreshForUser(userId, now = Date.now()) {
+  const last = lastRefresh.get(userId) || { reminders: 0, expiry: 0 };
+  const next = { ...last };
+  try {
+    if (now - last.reminders >= REFRESH.reminders) {
+      next.reminders = now;
+      await processDueReminders(new Date(now), { userId });
+    }
+    if (now - last.expiry >= REFRESH.expiry) {
+      next.expiry = now;
+      await processExpiringItems(new Date(now), { userId });
+    }
+  } catch (err) {
+    logger.warn('On-demand reminder check failed', { errorName: err.name });
+  } finally {
+    lastRefresh.set(userId, next);
+    if (lastRefresh.size > 10000) lastRefresh.clear();
+  }
 }
 
 async function listNotifications(userId, { limit = 30 } = {}) {
@@ -261,6 +289,7 @@ module.exports = {
   nextOccurrence,
   processDueReminders,
   processExpiringItems,
+  refreshForUser,
   listNotifications,
   markRead,
   markAllRead,

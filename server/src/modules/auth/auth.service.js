@@ -22,6 +22,7 @@ const { DEFAULT_CATEGORIES } = require('../categories/categories.defaults');
 const BCRYPT_ROUNDS = config.isTest ? 4 : 12;
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const RECOVERY_CODE_COUNT = 8;
+const RESET_COOLDOWN_MS = 2 * 60 * 1000;
 // Compared against when the email is unknown, so response time doesn't reveal which emails exist.
 const DUMMY_HASH = bcrypt.hashSync('keepsafe-timing-equaliser', BCRYPT_ROUNDS);
 
@@ -215,6 +216,14 @@ async function disableTwoFactor(userId, { password, code, recoveryCode }) {
 async function forgotPassword({ email }) {
   const user = await prisma.user.findUnique({ where: { email }, select: { id: true, name: true, email: true } });
   if (!user) return; // Same response either way – never reveal whether the email exists.
+
+  // At most one reset email per account every 2 minutes, stored in the DB so it
+  // holds even when requests land on different serverless instances.
+  const recent = await prisma.passwordResetToken.findFirst({
+    where: { userId: user.id, createdAt: { gt: new Date(Date.now() - RESET_COOLDOWN_MS) } },
+    select: { id: true },
+  });
+  if (recent) return;
 
   const token = randomToken(32);
   await prisma.$transaction([

@@ -14,7 +14,14 @@ function createAuthRouter(limiters) {
 
   router.get('/csrf', (req, res) => res.json({ csrfToken: req.csrfToken }));
 
-  router.get('/config', (_req, res) => res.json({ registrationEnabled: config.registrationEnabled }));
+  router.get('/config', (_req, res) =>
+    res.json({
+      registrationEnabled: config.registrationEnabled,
+      uploadsEnabled: config.storageDriver !== 'none',
+      maxUploadMb: Math.floor(config.maxUploadBytes / 1048576),
+      maxBackupMb: Math.floor(config.maxBackupBytes / 1048576),
+    }),
+  );
 
   router.post('/register', limiters.auth, validate({ body: schemas.register }), async (req, res) => {
     const user = await auth.register(req.valid.body, ctx(req, res));

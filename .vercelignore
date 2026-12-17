@@ -1,0 +1,8 @@
+**/node_modules
+server/data
+server/.env
+client/dist
+docs
+Dockerfile
+docker-compose.yml
+render.yaml

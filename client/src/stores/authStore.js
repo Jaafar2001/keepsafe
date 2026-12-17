@@ -8,10 +8,21 @@ export const useAuthStore = create((set, get) => ({
   user: null,
   status: 'loading', // loading | authenticated | anonymous
   registrationEnabled: true,
+  limits: { uploadsEnabled: true, maxUploadMb: 25, maxBackupMb: 200 },
 
   init: async () => {
     const [me, config] = await Promise.allSettled([authApi.me(), authApi.config()]);
-    if (config.status === 'fulfilled') set({ registrationEnabled: config.value.registrationEnabled });
+    if (config.status === 'fulfilled') {
+      const c = config.value;
+      set({
+        registrationEnabled: c.registrationEnabled,
+        limits: {
+          uploadsEnabled: c.uploadsEnabled !== false,
+          maxUploadMb: c.maxUploadMb || 25,
+          maxBackupMb: c.maxBackupMb || 200,
+        },
+      });
+    }
     if (me.status === 'fulfilled') get().signedIn(me.value.user);
     else set({ user: null, status: 'anonymous' });
   },

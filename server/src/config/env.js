@@ -7,8 +7,10 @@ const { z } = require('zod');
 const SERVER_ROOT = path.resolve(__dirname, '..', '..');
 
 // Load server/.env (never overrides variables that are already set, e.g. by Docker).
+// On Vercel, configuration comes only from the project's environment variables.
 const envFile = path.join(SERVER_ROOT, '.env');
-if (process.env.NODE_ENV !== 'test' && fs.existsSync(envFile) && typeof process.loadEnvFile === 'function') {
+const shouldLoadEnvFile = process.env.NODE_ENV !== 'test' && !process.env.VERCEL;
+if (shouldLoadEnvFile && fs.existsSync(envFile) && typeof process.loadEnvFile === 'function') {
   process.loadEnvFile(envFile);
 }
 
@@ -51,6 +53,8 @@ const schema = z.object({
   MAIL_FROM: z.string().default('KeepSafe <no-reply@keepsafe.local>'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   SERVE_CLIENT: bool(true),
+  STORAGE_DRIVER: z.enum(['local', 'vercel-blob', 'none']).optional(),
+  CRON_SECRET: z.string().min(16, 'CRON_SECRET must be at least 16 characters').optional(),
 });
 
 function decodeKey(value) {
@@ -69,9 +73,35 @@ function parseTrustProxy(value) {
   return value; // e.g. "loopback" or a subnet list
 }
 
+/**
+ * Platform defaults, applied only where a variable isn't set:
+ *  - Render: public URL from RENDER_EXTERNAL_URL.
+ *  - Vercel: public URL from the production domain, files in Vercel Blob, and
+ *    limits that fit Vercel's 4.5 MB request/response cap.
+ */
+function withPlatformDefaults(source) {
+  const env = { ...source };
+  // A variable set to an empty string (e.g. "SMTP_HOST=") means "not set".
+  for (const key of Object.keys(env)) if (env[key] === '') delete env[key];
+  const onVercel = Boolean(env.VERCEL);
+  if (!env.APP_URL && env.RENDER_EXTERNAL_URL) env.APP_URL = env.RENDER_EXTERNAL_URL;
+  if (!env.APP_URL && env.VERCEL_PROJECT_PRODUCTION_URL) env.APP_URL = `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  if (!env.STORAGE_DRIVER) {
+    if (env.BLOB_STORE_ID || env.BLOB_READ_WRITE_TOKEN) env.STORAGE_DRIVER = 'vercel-blob';
+    else env.STORAGE_DRIVER = onVercel ? 'none' : 'local'; // Vercel's filesystem is read-only and temporary
+  }
+  if (onVercel) {
+    env.NODE_ENV ??= 'production';
+    env.MAX_UPLOAD_MB ??= '4';
+    env.MAX_BACKUP_MB ??= '4';
+    env.TRUST_PROXY ??= '1';
+    env.SERVE_CLIENT ??= 'false'; // Vercel serves the built client itself
+  }
+  return env;
+}
+
 function loadConfig(source = process.env) {
-  // On Render, default the public URL to the service's own address.
-  if (!source.APP_URL && source.RENDER_EXTERNAL_URL) source = { ...source, APP_URL: source.RENDER_EXTERNAL_URL };
+  source = withPlatformDefaults(source);
   const parsed = schema.safeParse(source);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
@@ -114,6 +144,9 @@ function loadConfig(source = process.env) {
     logLevel: e.LOG_LEVEL,
     serveClient: e.SERVE_CLIENT,
     serverRoot: SERVER_ROOT,
+    storageDriver: e.STORAGE_DRIVER,
+    cronSecret: e.CRON_SECRET || null,
+    isServerless: Boolean(source.VERCEL),
   });
 }
 

@@ -73,9 +73,12 @@ describe('file validation before upload', () => {
     const ok = new File(['%PDF'], 'scan.pdf', { type: 'application/pdf' });
     const bad = new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' });
     const empty = new File([], 'empty.txt');
-    const { accepted, rejected } = validateFiles([ok, bad, empty]);
+    const { accepted, rejected } = validateFiles([ok, bad, empty], 4);
     expect(accepted).toEqual([ok]);
     expect(rejected).toHaveLength(2);
+    const big = new File([new Uint8Array(5 * 1024 * 1024)], 'big.pdf');
+    expect(validateFiles([big], 4).rejected[0]).toMatch(/4 MB limit/);
+    expect(validateFiles([big], 25).accepted).toEqual([big]);
   });
 });
 
